@@ -1,0 +1,121 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0e14;
+  --surface:#13151f;
+  --surface2:#1a1d2e;
+  --border:#2a2d3e;
+  --accent:#f5a623;
+  --green:#c3e88d;
+  --muted:#8b90a8;
+  --text:#e8eaf0;
+  --mono:'Courier New',Courier,monospace;
+}
+body{background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;font-family:var(--mono)}
+.container{width:100%;max-width:900px}
+.section-label{font-size:12px;color:var(--accent);letter-spacing:2px;margin-bottom:16px}
+.layout{display:grid;grid-template-columns:260px 1fr;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.menu{background:var(--surface);border-right:1px solid var(--border);padding:8px 0}
+.menu-item{padding:12px 20px;font-size:12px;color:var(--muted);cursor:pointer;border-left:2px solid transparent;transition:all .15s;line-height:1.4}
+.menu-item:hover{color:var(--text);background:var(--surface2)}
+.menu-item.active{color:var(--accent);border-left-color:var(--accent);background:var(--surface2)}
+.terminal{background:#0a0c12;display:flex;flex-direction:column;min-height:420px}
+.term-bar{background:#13151f;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.dot{width:11px;height:11px;border-radius:50%}
+.dot-r{background:#ff5f57}.dot-y{background:#ffbd2e}.dot-g{background:#28c840}
+.term-title{font-size:11px;color:var(--muted);margin-left:8px}
+.term-body{padding:24px 28px;flex:1}
+.prompt-line{display:flex;gap:8px;margin-bottom:6px}
+.prompt{color:var(--accent);flex-shrink:0;font-size:13px}
+.cmd-text{color:var(--green);font-size:13px}
+.output-text{font-size:13px;color:var(--text);line-height:1.8}
+.cursor{display:inline-block;width:8px;height:14px;background:var(--accent);vertical-align:middle;animation:blink 1s step-end infinite;margin-left:1px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+</style>
+
+<div class="container">
+  <div class="section-label">// principios de ingeniería</div>
+  <div class="layout">
+    <div class="menu" id="menu"></div>
+    <div class="terminal">
+      <div class="term-bar">
+        <div class="dot dot-r"></div>
+        <div class="dot dot-y"></div>
+        <div class="dot dot-g"></div>
+        <span class="term-title">buk-engineering ~ principles</span>
+      </div>
+      <div class="term-body" id="term-body"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const principles = [
+  {cmd:'describe --principle cliente-centro',    title:'El cliente en el centro',    body:'Buscamos ingenieros que entiendan qué están construyendo, por qué y para quién. Mantenemos el foco en el cliente porque si algo falla, impactamos directamente en los procesos más críticos de miles de empresas.'},
+  {cmd:'describe --principle equipos-autonomos', title:'Equipos autónomos',           body:'Trabajamos en equipos pequeños con alto nivel de autonomía. Tienes libertad total para decidir, pero asumes la responsabilidad técnica de lo que construyes.'},
+  {cmd:'describe --principle code-ownership',    title:'Code ownership',             body:'Fomentamos el ownership end-to-end. Aquí no solo ejecutas tareas; eres dueño de la solución y tus decisiones técnicas tienen impacto real en la plataforma.'},
+  {cmd:'describe --principle tracks-misiones',   title:'Tracks y misiones',          body:'Nos organizamos en sprints, tracks y misiones. Esta estructura elimina la fricción y nos permite avanzar rápido, escalando la plataforma sin perder calidad.'},
+  {cmd:'describe --principle inter-equipos',     title:'Colaboración inter-equipos', body:'Nuestro producto es un ecosistema de soluciones conectadas. La colaboración entre equipos es indispensable para mantener el rigor técnico.'},
+  {cmd:'describe --principle ia-flujo-diario',   title:'IA en el flujo diario',      body:'Usamos agentes de IA en nuestro flujo de desarrollo diario. Hoy revisamos más código del que escribimos, ganando velocidad sin perder criterio técnico.'},
+  {cmd:'describe --principle deploys',           title:'Deploys estructurados',      body:'Nuestra prioridad técnica es asegurar la evolución del core sin romper el sistema. Escalamos procesos sin perder velocidad. Y si algo falla, lo resolvemos.'},
+  {cmd:'describe --principle dev-center',        title:'Dev Center transversal',     body:'Tenemos equipos especializados en plataforma que construyen herramientas internas e infraestructura. El objetivo: reducir la fricción para que los equipos construyan más producto.'},
+  {cmd:'describe --principle design-system',     title:'Design System & librerías',  body:'Desarrollar aquí exige pensar en modularidad. Nuestras librerías aseguran la consistencia técnica entre nuestros 16 productos.'},
+];
+
+const menuEl = document.getElementById('menu');
+const bodyEl = document.getElementById('term-body');
+let activeIdx = -1;
+let typeTimer = null;
+
+principles.forEach((p, i) => {
+  const el = document.createElement('div');
+  el.className = 'menu-item';
+  el.textContent = p.title;
+  el.addEventListener('click', () => select(i));
+  menuEl.appendChild(el);
+});
+
+function select(i) {
+  if (i === activeIdx) return;
+  if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
+  activeIdx = i;
+
+  menuEl.querySelectorAll('.menu-item').forEach((el, idx) =>
+    el.classList.toggle('active', idx === i));
+
+  // update command line
+  document.getElementById('cmd-line').textContent = principles[i].cmd;
+
+  // clear output and retype
+  const outLine = document.getElementById('live-output');
+  const cur = document.getElementById('live-cursor');
+  // remove all children except cursor
+  while (outLine.firstChild && outLine.firstChild !== cur) {
+    outLine.removeChild(outLine.firstChild);
+  }
+
+  const text = principles[i].body;
+  let idx = 0;
+  function tick() {
+    if (idx >= text.length) return;
+    const node = document.createTextNode(text[idx++]);
+    outLine.insertBefore(node, cur);
+    const delay = text[idx-1] === ' ' ? 22 : Math.max(12, 36 + Math.random()*22 - 10);
+    typeTimer = setTimeout(tick, delay);
+  }
+  tick();
+}
+
+// build static shell once
+bodyEl.innerHTML = `
+  <div class="prompt-line">
+    <span class="prompt">❯</span>
+    <span class="cmd-text" id="cmd-line"></span>
+  </div>
+  <div class="output-text" id="live-output">
+    <span class="cursor" id="live-cursor"></span>
+  </div>`;
+
+requestAnimationFrame(() => select(0));
+</script>
